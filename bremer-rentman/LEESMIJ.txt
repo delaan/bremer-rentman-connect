@@ -1,0 +1,85 @@
+BREMER RENTMAN CONNECT 1.1.0
+Installatie en acceptatietest
+
+1. Maak een back-up. Test op een afgeschermde site met HTTPS, PHP 8.1 of hoger,
+   WordPress 6.5 of hoger en actuele WooCommerce. Activeer WooCommerce eerst.
+   Upload de intacte ZIP bij Plugins > Nieuwe plugin > Plugin uploaden.
+   De plugin wijzigt geen thema of bestaande gewone WooCommerce-producten.
+   Gebruik één Rentman-workspace per installatie. Wissel niet zomaar van
+   workspace omdat materiaal-ID's dan naar andere producten kunnen verwijzen.
+
+2. Open Rentman in het WordPress-menu als beheerder. Gebruik het token voor de
+   openbare API, geen token voor de externe webshopplugin. Minimale rechten
+   voor alle functies volgens Rentman OpenAPI 1.23.0 (https://api.rentman.net/):
+   v1equipment:read, v1generic:read (mappen), v1fields:financial_prices,
+   v1files:read (foto's). Voeg v1requests:write alleen toe voor doorsturen.
+   Sla het token op via de instellingen (PHP Sodium, gebonden aan WP-salts)
+   of definieer BREMER_RENTMAN_TOKEN op de server in wp-config.php.
+   Een serverconstante krijgt voorrang. Deel het token niet per mail of chat.
+   Klik Opslaan en daarna Verbinding testen. De test leest één materiaal.
+   Controleer bij 401/403 de sleutel en de rechten per functie.
+
+3. Start handmatig met enkele materialen met webshopvinkje en foto's met
+   in_webshop aan. Alleen verhuur, geen verkoop of tijdelijk materiaal.
+   Laat publiceren, aanvragen en doorsturen uit. Kies foto's, prijzen,
+   categorieën en relaties naar behoefte. Klik Nu synchroniseren.
+   De wachtrij van WooCommerce gebruikt WP-Cron. Op een rustige testsite
+   kan een echte servercron nodig zijn. Controleer WooCommerce > Status >
+   Geplande acties, groep brm. Stop een vastgelopen import en start opnieuw.
+   Bij veel producten kan een complete import lang duren. Begin met dagelijks.
+   Synchronisatie loopt via geplande volledige imports, zonder webhooks.
+
+4. Controleer onder Producten de concepten, foto's, categorie, prijs, btw
+   en voorraad. De koppelsleutel is het Rentman-ID. Bestaande losse producten
+   met dezelfde SKU worden niet gekoppeld. De nieuwe SKU blijft bij conflict
+   leeg. Bestaande concepten publiceer je zelf. Archiveren of uitzetten van
+   het webshopvinkje maakt teruggelezen gepubliceerde artikelen concept.
+   Volledig verwijderde of onzichtbare records verdwijnen niet automatisch.
+   Bij ontbrekende prijsrechten blijft de oude prijs staan. Controleer of
+   valuta, belastinginstelling en prijsbasis in beide systemen overeenkomen.
+   Bij de eerste import worden naam, webshopteksten en basisprijs overgenomen.
+   De bijwerkopties gelden daarna. Blokkades per product staan onder Algemeen.
+   Categoriebijwerking vervangt de gekoppelde productcategorieën. Afmetingen,
+   gewicht, eigen velden en aantallen staan in afgeschermde productmetadata.
+   Foto's moeten voor de webshop zijn gemarkeerd en niet vertrouwelijk zijn.
+   JPG, PNG, GIF of WebP tot 12 MB. Oude mediabestanden blijven bewaard.
+
+5. Maak de conceptpagina Huurlijst via de plugin, publiceer en controleer
+   de paginakeuze. Of gebruik [bremer_huurlijst] in een shortcodeblok.
+   Sluit de pagina uit van paginacache. De productknop verschijnt via
+   woocommerce_single_product_summary. In een eigen BeBuilder-template
+   zonder die hook gebruik je [bremer_huurknop] of [bremer_huurknop id="123"]
+   met het WooCommerce-ID. Gebruik de knop slechts eenmaal per productpagina.
+   De huurlijst gebruikt lokale browseropslag, JavaScript en admin-ajax.php.
+   De keuzehulp uit de losse demo is geen onderdeel van dit pakket.
+
+6. Selecteer bij meerdere magazijnen één numeriek Rentman-magazijn-ID.
+   Activeer beschikbaarheid. Test een vrije en bezette periode naast Rentman.
+   De check telt opties mee, maximaal 25 verschillende producten en drie
+   maanden. Bij storingen of een te snelle tweede controle verschijnt Op
+   aanvraag. Een tekort blokkeert een vrijblijvende aanvraag niet. Controleer
+   gedeelde setonderdelen, transporttijd en inhuur zelf. Er wordt niets
+   gereserveerd. De standaard WooCommerce-koopknop staat uit voor verhuur.
+
+7. Schakel aanvragen op de afgeschermde site in, laat export uit. Test met
+   eigen gegevens. Controleer WooCommerce > Bestellingen > Huuraanvraag
+   en de melding aan het WordPress-beheeradres. Het orderbedrag is nul.
+   Er is geen afrekening, automatische klantenmail of meerdaagse totaalprijs.
+   Controleer mailbezorging, privacytekst, bewaartermijn en eventuele andere
+   automatiseringen op nieuwe WooCommerce-orders voor livegang.
+   Export inschakelen stuurt echte nieuwe aanvragen naar Rentman. Lokale
+   aanvragen kunnen via het dashboard afzonderlijk worden doorgestuurd.
+   Controleer eerst één testaanvraag inclusief regels in Rentman. Bij
+   Controle nodig of Bezig eerst handmatig in Rentman zoeken op Webshop
+   en het ordernummer. Een deel kan al ontvangen zijn. Vul ontbrekende
+   regels zelf aan om dubbele aanvragen te voorkomen.
+
+8. Verhuizing. Zet planning en aanvragen uit, laat de wachtrij afronden,
+   deactiveer op de oude site en maak een volledige back-up van database,
+   uploads en plugin. Migreer de hele site met behoud van ID's. Controleer
+   site-URL, HTTPS, permalinks en mediapaden. Open Rentman en sla opnieuw
+   op, ook bij gewijzigd www-subdomein. Bij gewijzigde salts is opnieuw een
+   token nodig. Test opnieuw voor je planning en aanvragen inschakelt.
+   Laat de testomgeving uitgeschakeld. Updates lopen via Pluginupdates na koppeling met GitHub.
+   Verwijderen van de plugin wist geen ingevoerde gegevens. Wis de sleutel
+   eerst in de instellingen en trek ongebruikte tokens in bij Rentman.
