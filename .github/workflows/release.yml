@@ -1,0 +1,42 @@
+name: Bremer release voorbereiden
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Broncode ophalen
+        uses: actions/checkout@v4
+
+      - name: Plugin controleren en verpakken
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          version=$(sed -nE 's/^ \* Version: ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' bremer-rentman/bremer-rentman.php)
+
+          test -n "$version"
+          test -f bremer-rentman/updates.php
+          test -s RELEASE.md
+
+          for f in bremer-rentman/*.php; do
+            php -l "$f"
+          done
+
+          node --check bremer-rentman/shop.js
+
+          zip -qr bremer-rentman.zip bremer-rentman
+          unzip -t bremer-rentman.zip
+
+          gh release create "v$version" bremer-rentman.zip \
+            --target "$GITHUB_SHA" \
+            --draft \
+            --title "Bremer Rentman Connect $version" \
+            --notes-file RELEASE.md
