@@ -8,7 +8,7 @@ function finish_run($r, $state)
     }
     $r["state"] = $state;
     $r["ended"] = time();
-    unset($r["url"], $r["pending"]);
+    unset($r["url"], $r["pending"], $r["flags"], $r["targets"], $r["approval"]);
     update_option("brm_summary", $r, false);
     delete_option("brm_run");
 }
@@ -19,11 +19,14 @@ function eligible($a)
         ($a["rental_sales"] ?? "") === "Rental" &&
         (cfg("all") || !empty($a["in_shop"]));
 }
-function start()
+function start($mode = "sync", $approval = "", $future = false)
 {
     $r = [
         "id" => wp_generate_uuid4(),
-        "stage" => "counting",
+        "stage" => $mode === "sync" ? "counting" : "review",
+        "mode" => $mode,
+        "approval" => $approval,
+        "future" => $future,
         "started" => time(),
         "changed" => time(),
         "total" => 0,
@@ -39,6 +42,14 @@ function start()
         "url" => "",
     ];
     if (!add_option("brm_run", $r, "", false)) {
+        return;
+    }
+    if ($mode !== "apply") {
+        delete_option("brm_plan");
+    }
+    if ($mode !== "sync") {
+        logline("Webshopcontrole gestart.");
+        queue($r);
         return;
     }
     update_option("brm_last", time(), false);
@@ -111,7 +122,11 @@ function process_step($id, $seq)
             "conflicts" => 0,
         ];
         $stage = $r["stage"];
-        if ($stage === "counting") {
+        if ($stage === "review") {
+            clean_step($r);
+        } elseif ($stage === "trash") {
+            trash_step($r);
+        } elseif ($stage === "counting") {
             $res = api($r["url"] ?: "/equipment?limit=100");
             $r["scanned"] += count($res["data"]);
             foreach ($res["data"] as $a) {
@@ -198,6 +213,22 @@ function process_step($id, $seq)
             $r["stage"] === "equipment" &&
             !$r["url"]
         ) {
+            if (
+                cfg("strict") &&
+                get_option("brm_auto_clean") &&
+                !$r["errors"] &&
+                !$r["conflicts"] &&
+                $r["count"] === $r["total"]
+            ) {
+                $r["stage"] = "review";
+                $r["mode"] = "auto";
+                $r["scanned"] = 0;
+                $r["seq"]++;
+                $r["changed"] = time();
+                update_option("brm_run", $r, false);
+                queue($r);
+                return;
+            }
             finish_run($r, "done");
             logline(
                 "Klaar · " .
@@ -261,6 +292,10 @@ function product($a, $run, &$wasNew = null)
     if (!$id || !isset($a["in_shop"], $a["in_archive"], $a["rental_sales"])) {
         throw new \Exception("Ontbrekende materiaalvelden.");
     }
+    if (cfg("strict")) {
+        shop_flag($a);
+    }
+    $restore = false;
     $pid = lookup($id);
     if (!$pid && eligible($a)) {
         $trash = get_posts([
@@ -271,7 +306,14 @@ function product($a, $run, &$wasNew = null)
             "numberposts" => 1,
             "fields" => "ids",
         ]);
-        if ($trash) {
+        if (
+            $trash &&
+            cfg("strict") &&
+            (int) get_post_meta($trash[0], "_brm_removed", true) === $id
+        ) {
+            $pid = $trash[0];
+            $restore = true;
+        } elseif ($trash) {
             throw new \RuntimeException(
                 "Product #" .
                     $trash[0] .
@@ -320,6 +362,12 @@ function product($a, $run, &$wasNew = null)
         ) {
             return 0;
         }
+    }
+    if ($restore) {
+        if (!wp_untrash_post($pid)) {
+            throw new \Exception("Herstel mislukt voor #" . $pid);
+        }
+        delete_post_meta($pid, "_brm_removed");
     }
     $w = $new ? new \WC_Product_Simple() : wc_get_product($pid);
     if (!$w) {
@@ -379,6 +427,34 @@ function product($a, $run, &$wasNew = null)
         if (array_key_exists($key, $a)) {
             $w->update_meta_data("_brm_" . $key, $a[$key]);
         }
+    }
+    if (
+        cfg("strict") &&
+        cfg("publish") &&
+        $a["in_shop"] &&
+        $w->get_status() === "draft" &&
+        isset($a["price"]) &&
+        is_numeric($w->get_price())
+    ) {
+        $w->set_status("publish");
+    }
+    if (cfg("featured") && is_bool($a["shop_featured"] ?? null)) {
+        $w->set_featured($a["shop_featured"]);
+    }
+    if (cfg("seo")) {
+        foreach (
+            [
+                "shop_seo_title" => "title",
+                "shop_seo_keyword" => "focuskw",
+                "shop_seo_description" => "metadesc",
+            ]
+            as $field => $meta
+        ) {
+            $value = sanitize_text_field($a[$field] ?? "");
+            if ($value !== "") {
+                $w->update_meta_data("_yoast_wpseo_" . $meta, $value);
+            }
+        };
     }
     $w->set_manage_stock(false);
     return $w->save();

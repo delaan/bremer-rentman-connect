@@ -29,7 +29,24 @@
     )
       e.preventDefault();
   });
+  const strict = q('input[name="strict"]'),
+    everything = q('input[name="all"]');
+  function selectScope() {
+    everything.disabled = strict.checked;
+    if (strict.checked) everything.checked = false;
+  }
+  strict.addEventListener("change", selectScope);
+  selectScope();
   function render(s) {
+    if (
+      running &&
+      !s.active &&
+      q("#brm-cleanup p a") &&
+      !q("#brm-settings form :focus")
+    ) {
+      location.reload();
+      return;
+    }
     running = s.active;
     root.dataset.active = +running;
     const fields = { ...s, ...s.metrics };

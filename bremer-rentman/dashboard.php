@@ -9,13 +9,13 @@ add_action("admin_enqueue_scripts", function ($hook) {
         "brm-admin",
         plugins_url("admin.css", __FILE__),
         [],
-        "1.2.1",
+        "1.2.2",
     );
     wp_enqueue_script(
         "brm-admin",
         plugins_url("admin.js", __FILE__),
         [],
-        "1.2.1",
+        "1.2.2",
         true,
     );
     wp_localize_script("brm-admin", "brmView", [
@@ -41,10 +41,20 @@ function snapshot()
             : ($stage === "counting" || !$total
                 ? null
                 : min(99, (int) floor((100 * $ready) / $total)));
+    if ($stage === "review" && $current) {
+        $pct = null;
+    }
+    if ($stage === "trash" && $current) {
+        $pct = $total
+            ? min(99, (int) ((100 * ($r["removed"] ?? 0)) / $total))
+            : 0;
+    }
     $duration = max(0, ($r["ended"] ?? time()) - ($r["started"] ?? time()));
     $phase =
         [
             "counting" => "Catalogus tellen",
+            "review" => "Webshop controleren",
+            "trash" => "Naar prullenbak verplaatsen",
             "folders" => "Categorieën ophalen",
             "equipment" => "Producten vergelijken",
             "files" => "Productdetails verwerken",
@@ -67,6 +77,17 @@ function snapshot()
             ($r["count"] ?? 0) .
             " producten verwerkt · " .
             wp_date("d-m-Y H:i", $r["ended"]);
+    }
+    if ($stage === "review") {
+        $note = ($r["scanned"] ?? 0) . " materiaalregels gecontroleerd";
+    }
+    if ($stage === "trash") {
+        $note = ($r["removed"] ?? 0) . " van " . $total . " verplaatst";
+    }
+    if (isset($r["result"])) {
+        $label =
+            $stage === "review" ? "Controle afgerond" : "Opschoning afgerond";
+        $note = $r["result"];
     }
     if ($state === "idle") {
         $note = "Kies je importinstellingen en start de synchronisatie.";
@@ -126,6 +147,7 @@ function dashboard()
     $tabs = [
         "home" => ["chart-pie", "Overzicht"],
         "settings" => ["gear", "Instellingen"],
+        "cleanup" => ["boxes-stacked", "Opschonen"],
         "orders" => ["receipt", "Aanvragen"],
         "log" => ["list-check", "Logboek"],
         "updates" => ["cloud-arrow-down", "Updates"],
@@ -244,16 +266,21 @@ function dashboard()
          $v .
          "</option>";
  } ?></select></label>
- </section><section><h2>Producten en inhoud</h2><?php toggles([
-     "all",
-     "publish",
-     "title",
-     "text",
-     "price",
-     "cats",
-     "media",
-     "relations",
- ]); ?></section>
+ </section><section><h2>Producten en inhoud</h2><p>Met de exclusieve selectie synchroniseer je alleen actieve verhuurartikelen met In webshop op Ja. Voor de prullenbak is een aparte bevestiging nodig via <a href="#cleanup">Opschonen</a>.</p><?php toggles(
+     [
+         "strict",
+         "all",
+         "seo",
+         "featured",
+         "publish",
+         "title",
+         "text",
+         "price",
+         "cats",
+         "media",
+         "relations",
+     ],
+ ); ?></section>
  <section><h2>Huurlijst</h2><label>Pagina<?php wp_dropdown_pages([
      "name" => "page",
      "selected" => cfg("page"),
@@ -269,6 +296,7 @@ function dashboard()
  form("test", "Verbinding testen");
  form("page", "Conceptpagina maken");
  ?></article>
+ <article id="brm-cleanup" hidden><?php cleanup_panel(); ?></article>
  <article id="brm-log" hidden><section><h2>Logboek</h2><?php activity(
      $s,
      60,

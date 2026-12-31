@@ -1,4 +1,20 @@
-BREMER RENTMAN CONNECT 1.2.1
+BREMER RENTMAN CONNECT 1.2.2
+Webshopselectie
+Zet bij Instellingen de exclusieve webshopselectie aan. Activeer publiceren
+alleen als ook bestaande gekoppelde concepten met prijs online mogen.
+Zonder publicatie blijven nieuwe artikelen concept. De optie voor Yoast
+overschrijft alleen velden met ingevulde Rentman-waarden. Uitgelicht volgt
+het webshopveld in Rentman wanneer die optie is ingeschakeld.
+
+Onder Opschonen start Webshop controleren een alleen-lezen controle. Controleer
+de lijst en bevestig binnen 30 minuten. Producten zonder Rentman-ID blijven
+staan. Een ontbrekend gekoppeld artikel blokkeert de opschoning. De plugin
+verplaatst in groepen van 20. Stoppen draait eerdere groepen niet terug.
+Automatisch verplaatsen na volgende foutloze imports is optioneel. Bij een
+lege webshopselectie is opnieuw een handmatige controle vereist. Herstel
+werkt bij een volgende sync zolang WordPress de prullenbak niet heeft geleegd.
+Maak vooraf een back-up. De plugin verwijdert zelf niets definitief.
+
 Installatie en acceptatietest
 
 De voortgang vernieuwt elke vijf seconden tijdens een actieve import.

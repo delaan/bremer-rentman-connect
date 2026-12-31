@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Bremer Rentman Connect
  * Description: Verhuurcatalogus, beschikbaarheid en huuraanvragen voor WooCommerce.
- * Version: 1.2.1
+ * Version: 1.2.2
  * Requires PHP: 8.1
  * Requires at least: 6.5
  * Requires Plugins: woocommerce
@@ -11,6 +11,7 @@
  */
 namespace BremerRM;
 defined("ABSPATH") || exit();
+require __DIR__ . "/selection.php";
 require __DIR__ . "/sync.php";
 require __DIR__ . "/dashboard.php";
 require __DIR__ . "/shop.php";
@@ -199,8 +200,39 @@ function adminpost()
             foreach (flags() as $k => $label) {
                 $c[$k] = isset($p[$k]);
             }
+            if ($c["strict"]) {
+                $c["all"] = false;
+            }
+            if (!$c["strict"] || $t || !empty($p["forget"]) || !active()) {
+                delete_option("brm_auto_clean");
+            }
+            delete_option("brm_plan");
             update_option("brm_config", $c, false);
             logline("Instellingen opgeslagen.");
+        } elseif ($op === "disable_clean") {
+            delete_option("brm_auto_clean");
+            logline("Automatisch opschonen uitgezet.");
+        } elseif (
+            in_array($op, ["preview", "apply"], true) &&
+            active() &&
+            cfg("strict") &&
+            current_user_can("delete_products") &&
+            EMPTY_TRASH_DAYS
+        ) {
+            if (
+                $op === "apply" &&
+                (empty($p["confirm"]) ||
+                    empty($p["approval"]) ||
+                    $p["approval"] !==
+                        (get_option("brm_plan")["token"] ?? null))
+            ) {
+                throw new \Exception("Bevestig eerst de actuele selectie.");
+            }
+            start(
+                $op,
+                sanitize_text_field($p["approval"] ?? ""),
+                isset($p["future"]),
+            );
         } elseif ($op === "test") {
             $r = api("/equipment?limit=1");
             logline(
@@ -210,7 +242,7 @@ function adminpost()
                         : "Controleer rechten voor prijzen."),
             );
         } elseif ($op === "stop") {
-            finish_run(get_option("brm_run",[]),"stopped");
+            finish_run(get_option("brm_run", []), "stopped");
             logline("Import gestopt.");
         } elseif ($op === "page") {
             $id = wp_insert_post(
@@ -247,8 +279,12 @@ function adminpost()
 function flags()
 {
     return [
+        "strict" => "Uitsluitend webshopartikelen synchroniseren",
+        "featured" => "Uitgelichte producten uit Rentman overnemen",
+        "seo" => "Ingevulde SEO-velden uit Rentman overnemen in Yoast",
         "all" => "Ook materiaal zonder webshopvinkje als concept importeren",
-        "publish" => "Nieuwe artikelen met webshopvinkje direct publiceren",
+        "publish" =>
+            "Webshopartikelen direct publiceren (bij exclusieve selectie ook bestaande concepten)",
         "title" => "Bestaande titels overschrijven",
         "text" => "Bestaande webshopteksten overschrijven",
         "price" => "Basisprijzen bijwerken",
