@@ -8,7 +8,7 @@ function finish_run($r, $state)
     }
     $r["state"] = $state;
     $r["ended"] = time();
-    unset($r["url"], $r["pending"], $r["flags"], $r["targets"], $r["approval"]);
+    unset($r["focus"], $r["public_ids"], $r["url"], $r["pending"], $r["flags"], $r["targets"], $r["approval"]);
     update_option("brm_summary", $r, false);
     delete_option("brm_run");
 }
@@ -56,7 +56,7 @@ function start($mode = "sync", $approval = "", $future = false)
     logline("Import gestart.");
     queue($r);
 }
-function queue($r, $delay = 1)
+function queue($r, $delay = 0)
 {
     if (
         !as_schedule_single_action(
@@ -127,11 +127,34 @@ function process_step($id, $seq)
         } elseif ($stage === "trash") {
             trash_step($r);
         } elseif ($stage === "counting") {
+            // Include published items that may need to return to draft.
+            if (!$r["scanned"] && cfg("strict")) {
+                $published = get_posts([
+                    "post_type" => "product", "post_status" => "publish",
+                    "meta_key" => "_brm_id", "fields" => "ids",
+                    "numberposts" => 11, "no_found_rows" => true,
+                ]);
+                if (count($published) <= 10) {
+                    $r["focus"] = [];
+                    foreach ($published as $pid) {
+                        $rid = (int) get_post_meta($pid, "_brm_id", true);
+                        $r["public_ids"][$rid] = true;
+                    }
+                }
+            }
             $res = api($r["url"] ?: "/equipment?limit=100");
             $r["scanned"] += count($res["data"]);
             foreach ($res["data"] as $a) {
-                if (eligible($a)) {
-                    $r["total"]++;
+                $selected = eligible($a);
+                if ($selected) $r["total"]++;
+                if (isset($r["focus"])) {
+                    $rid = (int) ($a["id"] ?? 0);
+                    if (!$rid) {
+                        unset($r["focus"]);
+                    } elseif ($selected || isset($r["public_ids"][$rid])) {
+                        $r["focus"][$rid] = $rid;
+                        if (count($r["focus"]) > 10) unset($r["focus"]);
+                    }
                 }
             }
             $r["url"] = $res["next_page_url"] ?? "";
@@ -154,10 +177,19 @@ function process_step($id, $seq)
                 $r["stage"] = "equipment";
             }
         } else {
-            $res = api(
-                $r["url"] ?:
-                "/" . $stage . "?limit=" . ($stage === "folders" ? 100 : 10),
-            );
+            if ($stage === "equipment" && isset($r["focus"])) {
+                $res = ["data" => []];
+                if ($r["focus"]) {
+                    $rid = array_shift($r["focus"]);
+                    $item = api("/equipment/" . $rid)["data"];
+                    if (($item["id"] ?? null) !== $rid) {
+                        throw new \RuntimeException("Onverwacht antwoord voor materiaal #" . $rid);
+                    }
+                    $res["data"][] = $item;
+                }
+            } else {
+                $res = api($r["url"] ?: "/" . $stage . "?limit=" . ($stage === "folders" ? 100 : 10));
+            }
             $r["url"] = $res["next_page_url"] ?? "";
             if ($stage === "folders") {
                 $folders = !empty($r["folder_count"])
@@ -173,6 +205,7 @@ function process_step($id, $seq)
                     logline("Categorieën opgehaald.");
                 }
             } else {
+                $r["compared"] = ($r["compared"] ?? 0) + count($res["data"]);
                 $r["pending"] = [];
                 foreach ($res["data"] as $a) {
                     try {
@@ -211,7 +244,7 @@ function process_step($id, $seq)
         if (
             in_array($stage, ["files", "equipment"], true) &&
             $r["stage"] === "equipment" &&
-            !$r["url"]
+            !$r["url"] && empty($r["focus"])
         ) {
             if (
                 cfg("strict") &&
@@ -457,7 +490,14 @@ function product($a, $run, &$wasNew = null)
         };
     }
     $w->set_manage_stock(false);
-    return $w->save();
+    $saved = $w->save();
+    if ($a["in_shop"] && get_post_status($saved) === "draft") {
+        $why = !cfg("publish") ? "direct publiceren staat uit" :
+            (!cfg("strict") && !$new ? "exclusieve webshopselectie staat uit" :
+            (!isset($a["price"]) || !is_numeric($w->get_price()) ? "prijs ontbreekt" : "controleer de productstatus"));
+        logline("Product #" . $saved . " blijft concept · " . $why . ".");
+    }
+    return $saved;
 }
 function photos($pid)
 {

@@ -9,13 +9,13 @@ add_action("admin_enqueue_scripts", function ($hook) {
         "brm-admin",
         plugins_url("admin.css", __FILE__),
         [],
-        "1.2.3",
+        "1.2.4",
     );
     wp_enqueue_script(
         "brm-admin",
         plugins_url("admin.js", __FILE__),
         [],
-        "1.2.3",
+        "1.2.4",
         true,
     );
     wp_localize_script("brm-admin", "brmView", [
@@ -72,6 +72,18 @@ function snapshot()
             : ($total !== null
                 ? $ready . " van " . $total . " artikelen afgehandeld"
                 : ($r["count"] ?? 0) . " producten verwerkt");
+    if ($current && in_array($stage, ["equipment","files"], true)) {
+        $checked = (int) ($r["compared"] ?? 0);
+        $size = isset($r["focus"]) ? $checked + count($r["focus"]) : ($r["scanned"] ?? 0);
+        $note = $checked . " van " . $size . " vergeleken · " . $ready . " van " . $total . " afgehandeld";
+        if ($stage === "files" && !empty($r["pending"])) {
+            $note .= " · " . get_the_title($r["pending"][0]);
+        }
+        if ($size) {
+            $done = max(0, $checked - count($r["pending"] ?? []));
+            $pct = min(99, (int) floor(100 * ($checked + $done) / (2 * $size)));
+        }
+    }
     if ($state === "done") {
         $note =
             ($r["count"] ?? 0) .

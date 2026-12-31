@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Bremer Rentman Connect
  * Description: Verhuurcatalogus, beschikbaarheid en huuraanvragen voor WooCommerce.
- * Version: 1.2.3
+ * Version: 1.2.4
  * Requires PHP: 8.1
  * Requires at least: 6.5
  * Requires Plugins: woocommerce

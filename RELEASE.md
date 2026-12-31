@@ -1,5 +1,5 @@
-Versie 1.2.3
+Versie 1.2.4
 
-- Controleer op updates zonder de pagina opnieuw te laden. Tijdens het zoeken zie je een animatie en daarna direct het resultaat.
-- Bij een verbindingsfout kun je opnieuw zoeken. De terugvalroute blijft op Updates.
-- De paginatitel is nu Bremer Rentman Connect.
+- Bij exclusieve webshopselectie worden maximaal tien relevante producten na de telling gericht opgehaald, inclusief eerder gepubliceerde producten.
+- Vervolgstappen kunnen direct worden uitgevoerd. De voortgang toont ook vergeleken artikelen.
+- Het logboek vermeldt waarom een geselecteerd product concept blijft.
