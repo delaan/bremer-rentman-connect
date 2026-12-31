@@ -57,9 +57,6 @@
   letter-spacing: 1.6px;
   font-weight: 600;
 }
-#brmx header b {
-  color: var(--red);
-}
 #brmx h1 {
   font-size: clamp(26px, 3vw, 34px);
   font-weight: 600;
@@ -295,21 +292,24 @@
   list-style: none;
   overflow-wrap: anywhere;
 }
-#brmx li {
-  padding-left: 17px;
-  position: relative;
+#brmx ul[data-log] > li {
+  display: grid;
+  grid-template-columns: 6px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+  padding: 11px 0;
+  line-height: 1.55;
 }
-#brmx li:before {
+#brmx ul[data-log] > li::before {
   content: "";
+  position: static;
+  margin: calc(0.775em - 3px) 0 0;
   width: 6px;
   height: 6px;
-  border-radius: 100%;
+  border-radius: 50%;
   background: #c9cbd1;
-  position: absolute;
-  left: 0;
-  top: 18px;
 }
-#brmx li:first-child:before {
+#brmx ul[data-log] > li:first-child::before {
   background: var(--red);
 }
 #brmx .bline b {
@@ -467,9 +467,6 @@
     transition: none !important;
     animation: none !important;
   }
-}
-#brmx ul li {
-  padding-left: 18px;
 }
 #brmx .bstats strong[data-field="errors"]:not(:empty) {
   font-variant-numeric: tabular-nums;

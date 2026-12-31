@@ -1,4 +1,4 @@
-BREMER RENTMAN CONNECT 1.2.0
+BREMER RENTMAN CONNECT 1.2.1
 Installatie en acceptatietest
 
 De voortgang vernieuwt elke vijf seconden tijdens een actieve import.

@@ -9,13 +9,13 @@ add_action("admin_enqueue_scripts", function ($hook) {
         "brm-admin",
         plugins_url("admin.css", __FILE__),
         [],
-        "1.2.0",
+        "1.2.1",
     );
     wp_enqueue_script(
         "brm-admin",
         plugins_url("admin.js", __FILE__),
         [],
-        "1.2.0",
+        "1.2.1",
         true,
     );
     wp_localize_script("brm-admin", "brmView", [
@@ -136,7 +136,7 @@ function dashboard()
     readfile(__DIR__ . "/icons.svg");
     ?>
  <div class="wrap" id="brmx" data-active="<?= $on ? 1 : 0 ?>">
- <header><div><small>BREMER <b>/</b> MEDIA &amp; EVENTS</small><h1>Rentman Connect</h1></div>
+ <header><div><h1>Rentman Connect</h1></div>
  <span class="btag"><?= active()
      ? "Sleutel ingesteld"
      : "Koppeling gepauzeerd" ?> · v<?= esc_html(

@@ -1,5 +1,4 @@
-Versie 1.2.0
-- Nieuw dashboard met live voortgang, tijdsduur, importprofiel en logboek.
-- Dynamische telling van de geselecteerde verhuurartikelen bij elke nieuwe import.
-- Vergelijking op Rentman-ID, conflicterende artikelnummers en eerder verwijderde producten.
-- Wacht tot een eventuele lopende import klaar is voordat je bijwerkt.
+Versie 1.2.1
+
+- De merkregel boven Rentman Connect is verwijderd.
+- De bullets in Recente activiteit en Logboek staan in een aparte kolom. Ook lange meldingen springen netjes in op mobiel.
