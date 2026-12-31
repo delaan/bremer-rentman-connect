@@ -480,3 +480,23 @@
 #brmx[data-active="0"] .blocked {
   display: none;
 }
+
+#brmx .brm-searching::before {
+  content: "";
+  display: inline-block;
+  vertical-align: -3px;
+  margin-right: 9px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid #d5d6db;
+  border-top-color: var(--red);
+  border-radius: 50%;
+  animation: brmturn .75s linear infinite;
+}
+#brmx #brm-updates .brm-searching:disabled {
+  color: var(--ink) !important;
+  cursor: progress;
+}
+@media (prefers-reduced-motion: reduce) {
+  #brmx .brm-searching::before { animation: none; }
+}

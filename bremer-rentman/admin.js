@@ -18,12 +18,63 @@
   }
   addEventListener("hashchange", route);
   route();
+  const updates = q("#brm-updates");
+  updates?.addEventListener("submit", async (event) => {
+    const button = event.submitter;
+    if (button?.value !== "check" || !window.fetch) return;
+    event.preventDefault();
+    if (updates.hasAttribute("aria-busy")) return;
+    const form = event.target;
+    const label = button.textContent;
+    const result = form.querySelector(".brm-result");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    updates.setAttribute("aria-busy", "true");
+    form.querySelectorAll("button").forEach(el => el.disabled = true);
+    button.classList.add("brm-searching");
+    button.textContent = "Zoeken naar updates…";
+    const install = form.querySelector("a.button-primary");
+    if (install) install.hidden = true;
+    if (result) result.textContent = "GitHub wordt gecontroleerd…";
+    try {
+      const response = await fetch(brmView.endpoint, {
+        method: "POST",
+        credentials: "same-origin",
+        signal: controller.signal,
+        body: new URLSearchParams({
+          action: "brm_check_updates",
+          nonce: form.elements.namedItem("_wpnonce").value,
+        }),
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      const data = await response.json();
+      if (!data.success || !data.data?.panel) throw new Error();
+      const template = document.createElement("template");
+      template.innerHTML = data.data.panel;
+      if (!template.content.querySelector("section form")) throw new Error();
+      const expanded = [...form.querySelectorAll("details")].map(el => el.open);
+      template.content.querySelectorAll("details").forEach((el,i) => el.open = !!expanded[i]);
+      updates.replaceChildren(template.content);
+      if (!updates.hidden) updates.querySelector('button[value="check"]')?.focus({preventScroll:true});
+    } catch (error) {
+      if (result) result.textContent = error.message === "403"
+        ? "Je sessie is verlopen. Vernieuw de pagina en probeer opnieuw."
+        : "Controle mislukt. Controleer je verbinding en probeer opnieuw.";
+      form.querySelectorAll("button").forEach(el => el.disabled = false);
+      button.textContent = label;
+      button.classList.remove("brm-searching");
+    } finally {
+      clearTimeout(timeout);
+      updates.removeAttribute("aria-busy");
+    }
+  });
   const ring = q(".bring"),
     notice = q(".bnotice");
   let running = root.dataset.active === "1",
     waiting = false;
   q(".bhero form").addEventListener("submit", (e) => {
     if (
+      location.hash !== "#updates" &&
       running &&
       !confirm("Import stoppen? Al verwerkte producten blijven bewaard.")
     )

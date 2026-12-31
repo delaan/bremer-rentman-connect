@@ -1,7 +1,5 @@
-Versie 1.2.2
+Versie 1.2.3
 
-- Selecteer uitsluitend actieve Rentman-verhuurartikelen met In webshop op Ja.
-- Controleer de selectie vóór het verplaatsen naar de prullenbak. Automatisch opschonen is optioneel.
-- Herstel eerder door de plugin opgeruimde producten zolang ze in de prullenbak staan.
-- Optioneel synchroniseren van uitgelichte producten, Yoast-velden en publicatie van bestaande concepten.
-- Bestaande installaties wijzigen hun selectie pas na het inschakelen van de nieuwe optie.
+- Controleer op updates zonder de pagina opnieuw te laden. Tijdens het zoeken zie je een animatie en daarna direct het resultaat.
+- Bij een verbindingsfout kun je opnieuw zoeken. De terugvalroute blijft op Updates.
+- De paginatitel is nu Bremer Rentman Connect.

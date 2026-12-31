@@ -326,10 +326,35 @@ function manage_updates()
     } catch (\Throwable $e) {
         logline("Updates · " . $e->getMessage());
     }
-    wp_safe_redirect(admin_url("admin.php?page=brm"));
+    wp_safe_redirect(admin_url("admin.php?page=brm#updates"));
     exit();
 }
 add_action("admin_post_brm_updates", __NAMESPACE__ . "\\manage_updates");
+add_action("wp_ajax_brm_check_updates", function () {
+    if (!current_user_can("update_plugins") || !current_user_can("manage_options") || is_multisite()) {
+        wp_send_json_error([], 403);
+    }
+    check_ajax_referer("brm_updates", "nonce");
+    if (!get_option("brm_release_source")) {
+        wp_send_json_error([], 409);
+    }
+    // Refresh only our plugin, preserving WordPress checks for other extensions.
+    $rows = releases(true);
+    $latest = array_key_first($rows);
+    if ($latest) {
+        $cache = get_site_transient("update_plugins");
+        if (!is_object($cache)) {
+            $cache = new \stdClass();
+        }
+        unset($cache->response[FILE_ID], $cache->no_update[FILE_ID]);
+        $bucket = version_compare($latest, installed_version(), ">") ? "response" : "no_update";
+        $cache->{$bucket}[FILE_ID] = (object) offer($latest, $rows[$latest]);
+        set_site_transient("update_plugins", $cache);
+    }
+    ob_start();
+    updates_panel();
+    wp_send_json_success(["panel" => ob_get_clean()]);
+});
 function updates_panel()
 {
     if (!current_user_can("update_plugins") || is_multisite()) {
@@ -353,7 +378,7 @@ function updates_panel()
     if (!$src) {
         echo '<p>Koppel alleen een eigen vertrouwde openbare GitHub-repository met onveranderbare releases. Wie daar publiceert kan code op deze website uitvoeren.</p><input required name="repo" placeholder="eigenaar/repository"> <button class="button" name="task" value="connect">Koppelen</button>';
     } else {
-        echo "<p>" .
+        echo '<p class="brm-result" role="status">' .
             esc_html(
                 $src["name"] .
                     " · Laatste controle " .
