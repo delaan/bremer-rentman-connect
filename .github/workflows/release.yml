@@ -1,6 +1,11 @@
 name: Bremer release voorbereiden
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - bremer-rentman/bremer-rentman.php
+      - RELEASE.md
   workflow_dispatch:
 
 permissions:
@@ -8,6 +13,7 @@ permissions:
 
 jobs:
   package:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -35,8 +41,13 @@ jobs:
           zip -qr bremer-rentman.zip bremer-rentman
           unzip -t bremer-rentman.zip
 
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "Versie $version bestaat al. Bestaande release blijft behouden."
+            exit 0
+          fi
           gh release create "v$version" bremer-rentman.zip \
             --target "$GITHUB_SHA" \
             --draft \
             --title "Bremer Rentman Connect $version" \
             --notes-file RELEASE.md
+

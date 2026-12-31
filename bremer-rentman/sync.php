@@ -1,11 +1,38 @@
 <?php
 namespace BremerRM;
 defined("ABSPATH") || exit();
+function finish_run($r, $state)
+{
+    if (!$r || ($r["id"] ?? "") !== (get_option("brm_run")["id"] ?? null)) {
+        return;
+    }
+    $r["state"] = $state;
+    $r["ended"] = time();
+    unset($r["url"], $r["pending"]);
+    update_option("brm_summary", $r, false);
+    delete_option("brm_run");
+}
+function eligible($a)
+{
+    return empty($a["in_archive"]) &&
+        empty($a["temporary"]) &&
+        ($a["rental_sales"] ?? "") === "Rental" &&
+        (cfg("all") || !empty($a["in_shop"]));
+}
 function start()
 {
     $r = [
         "id" => wp_generate_uuid4(),
-        "stage" => cfg("cats") ? "folders" : "equipment",
+        "stage" => "counting",
+        "started" => time(),
+        "changed" => time(),
+        "total" => 0,
+        "scanned" => 0,
+        "new" => 0,
+        "existing" => 0,
+        "photos" => 0,
+        "conflicts" => 0,
+        "failed" => 0,
         "count" => 0,
         "errors" => 0,
         "seq" => 0,
@@ -28,7 +55,7 @@ function queue($r, $delay = 1)
             "brm",
         )
     ) {
-        delete_option("brm_run");
+        finish_run($r, "failed");
         logline("Wachtrij niet beschikbaar.");
     }
 }
@@ -42,20 +69,65 @@ function rows($url)
 }
 function step($id, $seq)
 {
+    $lock = "brm_worker";
+    if ((int) get_option($lock, 0) < time() - 900 && get_option($lock)) {
+        delete_option($lock);
+    }
+    if (!add_option($lock, time(), " ", false)) {
+        if ((get_option("brm_run")["id"] ?? "") === $id) {
+            as_schedule_single_action(
+                time() + 30,
+                "brm_step",
+                [$id, $seq],
+                "brm",
+            );
+        }
+        return;
+    }
+    try {
+        process_step($id, $seq);
+    } finally {
+        delete_option($lock);
+    }
+}
+function process_step($id, $seq)
+{
     $r = get_option("brm_run");
     if (($r["id"] ?? "") !== $id || $r["seq"] != $seq) {
         return;
     }
     if (!active()) {
-        delete_option("brm_run");
+        finish_run($r, "failed");
         return;
     }
     try {
+        $r += [
+            "started" => get_option("brm_last", time()),
+            "changed" => time(),
+            "photos" => 0,
+            "existing" => 0,
+            "new" => 0,
+            "failed" => 0,
+            "conflicts" => 0,
+        ];
         $stage = $r["stage"];
-        if ($stage === "files") {
+        if ($stage === "counting") {
+            $res = api($r["url"] ?: "/equipment?limit=100");
+            $r["scanned"] += count($res["data"]);
+            foreach ($res["data"] as $a) {
+                if (eligible($a)) {
+                    $r["total"]++;
+                }
+            }
+            $r["url"] = $res["next_page_url"] ?? "";
+            if (!$r["url"]) {
+                $r["stage"] = cfg("cats") ? "folders" : "equipment";
+                logline($r["total"] . " artikelen geselecteerd.");
+            }
+        } elseif ($stage === "files") {
             $pid = array_shift($r["pending"]);
             try {
-                photos($pid);
+                $r["photos"] += (int) photos($pid);
             } catch (\Throwable $e) {
                 if ($e->getCode() == 429) {
                     throw $e;
@@ -73,27 +145,38 @@ function step($id, $seq)
             );
             $r["url"] = $res["next_page_url"] ?? "";
             if ($stage === "folders") {
-                $folders = $r["seq"] ? get_option("brm_folders", []) : [];
+                $folders = !empty($r["folder_count"])
+                    ? get_option("brm_folders", [])
+                    : [];
                 foreach ($res["data"] as $f) {
                     $folders[$f["id"]] = [$f["name"], linkid($f["parent"])];
                 }
+                $r["folder_count"] = count($folders);
                 update_option("brm_folders", $folders, false);
                 if (!$r["url"]) {
                     $r["stage"] = "equipment";
+                    logline("Categorieën opgehaald.");
                 }
             } else {
                 $r["pending"] = [];
                 foreach ($res["data"] as $a) {
                     try {
-                        $pid = product($a, $id);
+                        $wasNew = false;
+                        $pid = product($a, $id, $wasNew);
                         if ($pid) {
                             $r["count"]++;
+                            $r[$wasNew ? "new" : "existing"]++;
                             if (cfg("media") || cfg("relations")) {
                                 $r["pending"][] = $pid;
                             }
                         }
                     } catch (\Throwable $e) {
-                        $r["errors"]++;
+                        if ($e->getCode() === 409) {
+                            $r["conflicts"]++;
+                        } else {
+                            $r["errors"]++;
+                            $r["failed"]++;
+                        }
                         logline(
                             "Materiaal " .
                                 absint($a["id"] ?? 0) .
@@ -110,8 +193,12 @@ function step($id, $seq)
         if ((get_option("brm_run")["id"] ?? "") !== $id) {
             return;
         }
-        if ($stage !== "folders" && $r["stage"] === "equipment" && !$r["url"]) {
-            delete_option("brm_run");
+        if (
+            in_array($stage, ["files", "equipment"], true) &&
+            $r["stage"] === "equipment" &&
+            !$r["url"]
+        ) {
+            finish_run($r, "done");
             logline(
                 "Klaar · " .
                     $r["count"] .
@@ -121,6 +208,7 @@ function step($id, $seq)
             );
             return;
         }
+        $r["changed"] = time();
         $r["seq"]++;
         $r["retry"] = 0;
         update_option("brm_run", $r, false);
@@ -136,7 +224,7 @@ function step($id, $seq)
             update_option("brm_run", $r, false);
             queue($r, 60 * $r["retry"]);
         } else {
-            delete_option("brm_run");
+            finish_run($r, "failed");
             logline("Import afgebroken.");
         }
     }
@@ -167,14 +255,54 @@ function category($id, $seen = [])
         wp_insert_term($name, "product_cat", ["parent" => $parent]);
     return is_wp_error($t) ? 0 : (int) $t["term_id"];
 }
-function product($a, $run)
+function product($a, $run, &$wasNew = null)
 {
     $id = absint($a["id"] ?? 0);
     if (!$id || !isset($a["in_shop"], $a["in_archive"], $a["rental_sales"])) {
         throw new \Exception("Ontbrekende materiaalvelden.");
     }
     $pid = lookup($id);
+    if (!$pid && eligible($a)) {
+        $trash = get_posts([
+            "post_type" => "product",
+            "post_status" => "trash",
+            "meta_key" => "_brm_id",
+            "meta_value" => $id,
+            "numberposts" => 1,
+            "fields" => "ids",
+        ]);
+        if ($trash) {
+            throw new \RuntimeException(
+                "Product #" .
+                    $trash[0] .
+                    " staat in de prullenbak. Overgeslagen.",
+                409,
+            );
+        }
+    }
     $new = !$pid;
+    $wasNew = $new;
+    if (eligible($a)) {
+        $sku = sanitize_text_field($a["code"] ?? "");
+        $other = $sku ? wc_get_product_id_by_sku($sku) : 0;
+        if ($other && (int) $other !== (int) $pid) {
+            throw new \RuntimeException(
+                "Artikelnummer " .
+                    $sku .
+                    " al in gebruik bij WooCommerce #" .
+                    $other .
+                    ". Overgeslagen.",
+                409,
+            );
+        }
+        if (
+            $pid &&
+            get_post_meta($pid, "_brm_seen", true) === $run &&
+            $run === (get_option("brm_run")["id"] ?? null)
+        ) {
+            return 0;
+        }
+    }
     if (
         $a["in_archive"] ||
         !empty($a["temporary"]) ||
@@ -268,7 +396,7 @@ function photos($pid)
             if ($key === "accessories" || $w->get_meta("_brm_is_combination")) {
                 foreach (rows($base . $key) as $row) {
                     $list[linkid($row["equipment"])] = absint($row["quantity"]);
-                };
+                }
             }
             update_post_meta($pid, "_brm_" . $key, $list);
         }
@@ -359,12 +487,14 @@ function photos($pid)
             $images[] = $aid;
         }
     }
+    $n = count($images);
     if ($images || $w->get_meta("_brm_auto_photo")) {
         $w->set_image_id(array_shift($images) ?: 0);
         $w->set_gallery_image_ids($images);
         $w->update_meta_data("_brm_auto_photo", 1);
         $w->save();
     }
+    return $n;
 }
 add_action("woocommerce_product_options_general_product_data", function () {
     global $post;
@@ -390,6 +520,6 @@ add_action("woocommerce_admin_process_product_object", function ($w) {
                 "_brm_lock_" . $k,
                 isset($_POST["_brm_lock_" . $k]) ? "yes" : "",
             );
-        };
+        }
     }
 });

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Bremer Rentman Connect
  * Description: Verhuurcatalogus, beschikbaarheid en huuraanvragen voor WooCommerce.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires PHP: 8.1
  * Requires at least: 6.5
  * Requires Plugins: woocommerce
@@ -12,6 +12,7 @@
 namespace BremerRM;
 defined("ABSPATH") || exit();
 require __DIR__ . "/sync.php";
+require __DIR__ . "/dashboard.php";
 require __DIR__ . "/shop.php";
 require __DIR__ . "/updates.php";
 function cfg($key)
@@ -209,7 +210,7 @@ function adminpost()
                         : "Controleer rechten voor prijzen."),
             );
         } elseif ($op === "stop") {
-            delete_option("brm_run");
+            finish_run(get_option("brm_run",[]),"stopped");
             logline("Import gestopt.");
         } elseif ($op === "page") {
             $id = wp_insert_post(
@@ -272,99 +273,4 @@ function form($op, $label, $id = 0)
         '">' .
         esc_html($label) .
         "</button></form>";
-}
-function dashboard()
-{
-    $r = get_option("brm_run");
-    echo '<div class="wrap"><h1>Bremer Rentman Connect</h1><p>' .
-        esc_html(
-            active()
-                ? "Sleutel ingesteld op dit domein"
-                : "Pauze · sleutel controleren en opslaan op dit domein",
-        ) .
-        "</p>";
-updates_panel();
-    form("test", "Verbinding testen");
-    form($r ? "stop" : "run", $r ? "Stop import" : "Nu synchroniseren");
-    if ($r) {
-        echo "<p>" .
-            esc_html(
-                $r["stage"] .
-                    " · " .
-                    $r["count"] .
-                    " producten verwerkt · " .
-                    $r["errors"] .
-                    " fouten",
-            ) .
-            "</p>";
-    }
-    echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:20px"><div><h2>Instellingen</h2><form method="post" action="' .
-        esc_url(admin_url("admin-post.php")) .
-        '">';
-    wp_nonce_field("brm");
-    echo '<input type="hidden" name="action" value="brm">API-token<br><input type="password" class="regular-text" autocomplete="new-password" name="key" placeholder="Leeg laten om te behouden"><br><label><input type="checkbox" name="forget"> Opgeslagen sleutel wissen</label><p>Magazijn-ID <input type="number" min="0" name="location" value="' .
-        absint(cfg("location")) .
-        '"> 0 bij één magazijn</p>Synchroniseren <select name="interval">';
-    foreach (
-        [0 => "Handmatig", 1 => "Elk uur", 6 => "Elke 6 uur", 24 => "Dagelijks"]
-        as $k => $v
-    ) {
-        echo '<option value="' .
-            $k .
-            '" ' .
-            selected((int) cfg("interval"), $k, false) .
-            ">" .
-            $v .
-            "</option>";
-    }
-    echo "</select><p>Huurlijst ";
-    wp_dropdown_pages([
-        "name" => "page",
-        "selected" => cfg("page"),
-        "show_option_none" => "Kies een pagina",
-        "option_none_value" => 0,
-        "post_status" => ["publish", "draft"],
-    ]);
-    echo "</p>";
-    foreach (flags() as $k => $label) {
-        echo '<p><label><input type="checkbox" name="' .
-            $k .
-            '" ' .
-            checked((bool) cfg($k), true, false) .
-            "> " .
-            $label .
-            "</label></p>";
-    }
-    echo '<button class="button button-primary" name="op" value="save">Opslaan op dit domein</button></form><p>Gebruik [bremer_huurlijst] in BeBuilder of maak een pagina.</p>';
-    form("page", "Conceptpagina maken");
-    echo "</div><div><h2>Laatste aanvragen</h2>";
-    foreach (
-        wc_get_orders([
-            "type" => "shop_order",
-            "limit" => 15,
-            "meta_key" => "_brm_state",
-            "meta_compare" => "EXISTS",
-        ])
-        as $o
-    ) {
-        $state = $o->get_meta("_brm_state");
-        if (!$state) {
-            continue;
-        }
-        echo '<p><a href="' .
-            esc_url($o->get_edit_order_url()) .
-            '">#' .
-            $o->get_id() .
-            "</a> " .
-            esc_html($state) .
-            "</p>";
-        if ($state === "Lokaal" && cfg("export")) {
-            form("send", "Doorsturen", $o->get_id());
-        }
-    }
-    echo "<h2>Logboek</h2>";
-    foreach (get_option("brm_log", []) as $l) {
-        echo "<p>" . esc_html($l) . "</p>";
-    }
-    echo "</div></div></div>";
 }

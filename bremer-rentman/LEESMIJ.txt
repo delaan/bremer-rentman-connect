@@ -1,5 +1,14 @@
-BREMER RENTMAN CONNECT 1.1.0
+BREMER RENTMAN CONNECT 1.2.0
 Installatie en acceptatietest
+
+De voortgang vernieuwt elke vijf seconden tijdens een actieve import.
+De plugin telt eerst de selectie met een extra leesronde. Het percentage
+betreft afgehandelde artikelen inclusief conflicten en mislukte pogingen.
+Wijzigingen in Rentman tijdens de import kunnen het totaal beïnvloeden.
+De teller Producten bevat ook producten waarvan de details nog lopen.
+Fotokoppelingen telt gekoppelde foto's, inclusief hergebruikte afbeeldingen.
+Het overzicht bewaart de laatste import. Oude imports uit 1.1.0 hebben geen
+totaal. Wacht voor installatie tot de lopende import klaar is.
 
 1. Maak een back-up. Test op een afgeschermde site met HTTPS, PHP 8.1 of hoger,
    WordPress 6.5 of hoger en actuele WooCommerce. Activeer WooCommerce eerst.
@@ -31,8 +40,8 @@ Installatie en acceptatietest
 
 4. Controleer onder Producten de concepten, foto's, categorie, prijs, btw
    en voorraad. De koppelsleutel is het Rentman-ID. Bestaande losse producten
-   met dezelfde SKU worden niet gekoppeld. De nieuwe SKU blijft bij conflict
-   leeg. Bestaande concepten publiceer je zelf. Archiveren of uitzetten van
+   met dezelfde SKU worden niet gekoppeld. De plugin slaat artikelen met een
+   conflicterende SKU over. Bestaande concepten publiceer je zelf. Archiveren of uitzetten van
    het webshopvinkje maakt teruggelezen gepubliceerde artikelen concept.
    Volledig verwijderde of onzichtbare records verdwijnen niet automatisch.
    Bij ontbrekende prijsrechten blijft de oude prijs staan. Controleer of
