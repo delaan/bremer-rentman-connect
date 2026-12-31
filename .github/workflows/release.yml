@@ -1,4 +1,4 @@
-name: Bremer release voorbereiden
+name: Bremer release publiceren
 
 on:
   push:
@@ -6,7 +6,12 @@ on:
     paths:
       - bremer-rentman/bremer-rentman.php
       - RELEASE.md
+      - .github/workflows/release.yml
   workflow_dispatch:
+
+concurrency:
+  group: bremer-release-main
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -19,6 +24,8 @@ jobs:
     steps:
       - name: Broncode ophalen
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Plugin controleren en verpakken
         env:
@@ -36,18 +43,28 @@ jobs:
             php -l "$f"
           done
 
-          node --check bremer-rentman/shop.js
+          for f in bremer-rentman/*.js; do node --check "$f"; done
+          test -s bremer-rentman/dashboard.php
+          test -s bremer-rentman/selection.php
 
           zip -qr bremer-rentman.zip bremer-rentman
           unzip -t bremer-rentman.zip
 
-          if gh release view "v$version" >/dev/null 2>&1; then
-            echo "Versie $version bestaat al. Bestaande release blijft behouden."
-            exit 0
+          tag="v$version"
+          if gh release view "$tag" --json isDraft > existing.json 2>/dev/null; then
+            if jq -e '.isDraft == false' existing.json >/dev/null; then
+              echo "$tag is al gepubliceerd."
+              exit 0
+            fi
+            echo "::error::Er bestaat al een concept voor $tag. Controleer dit voordat je verdergaat."
+            exit 1
           fi
-          gh release create "v$version" bremer-rentman.zip \
+
+          gh release create "$tag" bremer-rentman.zip \
             --target "$GITHUB_SHA" \
-            --draft \
             --title "Bremer Rentman Connect $version" \
             --notes-file RELEASE.md
 
+          gh release view "$tag" --json isDraft,isPrerelease,assets,url > published.json
+          jq -e '.isDraft == false and .isPrerelease == false and any(.assets[]; .name == "bremer-rentman.zip" and .size > 0)' published.json
+          jq -r '.url' published.json >> "$GITHUB_STEP_SUMMARY"
