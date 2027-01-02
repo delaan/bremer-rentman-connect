@@ -1,5 +1,6 @@
-Versie 1.2.4
+Versie 1.2.5
 
-- Bij exclusieve webshopselectie worden maximaal tien relevante producten na de telling gericht opgehaald, inclusief eerder gepubliceerde producten.
-- Vervolgstappen kunnen direct worden uitgevoerd. De voortgang toont ook vergeleken artikelen.
-- Het logboek vermeldt waarom een geselecteerd product concept blijft.
+- Instellingen en hulpmiddelen staan samen in één mobielvriendelijk paneel.
+- Alleen de dikke lijn blijft zichtbaar bij het aanwijzen van menutitels.
+- Het updatepaneel heeft geen rode zijlijn meer.
+- Voortgang tijdens controleren en installeren, met bevestiging van WordPress. De nieuwe installatiebalk werkt vanaf de volgende update na 1.2.5.

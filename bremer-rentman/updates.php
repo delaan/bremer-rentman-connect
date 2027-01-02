@@ -365,7 +365,7 @@ function updates_panel()
     $status = get_option("brm_release_status");
     $current = installed_version();
     $latest = array_key_first($rows);
-    echo '<section style="border-left:4px solid #c41822;padding:14px 20px;background:white;margin:14px 0"><h2>Pluginupdates · ' .
+    echo '<section><h2>Pluginupdates · ' .
         esc_html($current) .
         "</h2>";
     if (!class_exists("ZipArchive")) {
@@ -392,7 +392,7 @@ function updates_panel()
             "</p>";
         echo '<button class="button" name="task" value="check">Controleer op updates</button> ';
         if ($latest && version_compare($latest, $current, ">")) {
-            echo '<a class="button button-primary" href="' .
+            echo '<a data-brm-install class="button button-primary" href="' .
                 esc_url(
                     wp_nonce_url(
                         admin_url(

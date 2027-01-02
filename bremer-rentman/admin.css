@@ -500,3 +500,23 @@
 @media (prefers-reduced-motion: reduce) {
   #brmx .brm-searching::before { animation: none; }
 }
+
+#brmx nav a:hover, #brmx nav a:focus, #brmx a.button:hover {text-decoration:none}
+#brmx .brm-actions {display:grid;grid-template-columns:1fr auto;align-items:center;gap:16px;margin-top:20px}
+#brmx .brm-actions :is(h2,p) {margin:0}
+#brmx .brm-actions p {color:var(--muted);margin-top:4px}
+#brmx .brm-tools {grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:16px}
+#brmx .brm-tools form {margin:0!important}
+#brmx #brm-updates details {border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+#brmx #brm-updates summary {cursor:pointer;font-weight:600}
+#brmx .brm-result {overflow-wrap:anywhere}
+#brmx .brm-meter {display:block;height:7px;overflow:hidden;border-radius:20px;background:#e5e8ed;margin:12px 0 18px}
+#brmx .brm-meter:after {content:"";display:block;width:40%;height:100%;border-radius:inherit;background:var(--red);animation:brmSweep 1.15s ease-in-out infinite alternate}
+#brmx .brm-meter.done:after {animation:none;background:#16835c;width:100%}
+@keyframes brmSweep {to{transform:translateX(150%)}}
+@media(prefers-reduced-motion:reduce){#brmx .brm-meter:after{animation:none}}
+@media(max-width:650px){
+ #brmx .brm-actions {grid-template-columns:1fr}
+ #brmx .brm-tools {display:grid;grid-template-columns:1fr}
+ #brmx .brm-actions .button,#brmx #brm-updates .button {width:100%;margin:0 0 6px}
+}

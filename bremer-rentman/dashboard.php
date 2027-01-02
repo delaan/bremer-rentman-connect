@@ -9,17 +9,19 @@ add_action("admin_enqueue_scripts", function ($hook) {
         "brm-admin",
         plugins_url("admin.css", __FILE__),
         [],
-        "1.2.4",
+        "1.2.5",
     );
     wp_enqueue_script(
         "brm-admin",
         plugins_url("admin.js", __FILE__),
         [],
-        "1.2.4",
+        "1.2.5",
         true,
     );
     wp_localize_script("brm-admin", "brmView", [
         "nonce" => wp_create_nonce("brm_status"),
+        "upgrade" => current_user_can("update_plugins") ? wp_create_nonce("updates") : "",
+        "file" => FILE_ID,
         "endpoint" => admin_url("admin-ajax.php"),
     ]);
 });
@@ -253,7 +255,7 @@ function dashboard()
  <?php if ($on) {
      echo '<p class="blocked">Je kunt instellingen wijzigen zodra de import is afgerond.</p>';
  } ?>
- <form action="<?= esc_url(
+ <form id="brm-config" action="<?= esc_url(
      admin_url("admin-post.php"),
  ) ?>" method="post"><?php wp_nonce_field(
     "brm",
@@ -303,11 +305,15 @@ function dashboard()
     ["live", "open", "export"],
 ); ?></section>
  <section><h2>Dubbele producten voorkomen</h2><p>De koppeling gebruikt het unieke Rentman-ID. Als een ander artikel hetzelfde artikelnummer gebruikt, wordt het overgeslagen. Je vindt de betrokken nummers in het logboek.</p><p>Een product zonder artikelnummer kan alleen op Rentman-ID worden herkend. Controleer bestaande handmatig ingevoerde artikelen zonder nummer zelf.</p></section></div>
- <button class="button button-primary" name="op" value="save">Opslaan op dit domein</button></fieldset></form>
+ </fieldset></form>
+ <section class="brm-actions" aria-label="Instellingen en hulpmiddelen">
+ <div><h2>Instellingen opslaan</h2><p>De wijzigingen gelden voor dit domein.</p></div>
+ <button form="brm-config" class="button button-primary" name="op" value="save" <?= disabled($on, true, false) ?>>Opslaan</button>
+ <div class="brm-tools">
  <?php
  form("test", "Verbinding testen");
  form("page", "Conceptpagina maken");
- ?></article>
+ ?></div></section></article>
  <article id="brm-cleanup" hidden><?php cleanup_panel(); ?></article>
  <article id="brm-log" hidden><section><h2>Logboek</h2><?php activity(
      $s,

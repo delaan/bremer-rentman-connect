@@ -19,6 +19,53 @@
   addEventListener("hashchange", route);
   route();
   const updates = q("#brm-updates");
+  function progress(result, message) {
+    const bar = document.createElement("span");
+    bar.className = "brm-meter";
+    bar.setAttribute("role","progressbar");
+    bar.setAttribute("aria-label",message);
+    result.replaceChildren(message,bar);
+    return bar;
+  }
+  updates?.addEventListener("click", async event => {
+    const link = event.target.closest("[data-brm-install]");
+    if (!link || !window.fetch || !brmView.upgrade || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    if (updates.hasAttribute("aria-busy")) return;
+    const result = updates.querySelector(".brm-result");
+    updates.setAttribute("aria-busy","true");
+    const buttons = [...updates.querySelectorAll("button:enabled")];
+    buttons.forEach(b => b.disabled=true);
+    link.hidden=true;
+    const bar = progress(result,"WordPress downloadt en installeert de update…");
+    const ctrl = new AbortController();
+    const timeout = setTimeout(()=>ctrl.abort(),120000);
+    try {
+      const response = await fetch(brmView.endpoint,{
+        method:"POST",credentials:"same-origin",signal:ctrl.signal,
+        body:new URLSearchParams({action:"update-plugin",_ajax_nonce:brmView.upgrade,
+          plugin:brmView.file,slug:"bremer-rentman"})
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success || data.data?.plugin !== brmView.file) {
+        if (data?.data?.errorCode === "unable_to_connect_to_filesystem") {
+          link.textContent="Verder via WordPress";
+          link.removeAttribute("data-brm-install");
+          link.hidden=false;
+        }
+        throw new Error();
+      }
+      bar.classList.add("done");
+      bar.setAttribute("aria-valuenow","100");
+      bar.setAttribute("aria-label","Bijgewerkt");
+      result.firstChild.textContent="Update geïnstalleerd. De pagina wordt vernieuwd.";
+      setTimeout(()=>location.reload(),1500);
+    } catch {
+      result.textContent=link.hidden ? "Installatie niet bevestigd. Controleer de versie onder Plugins voordat je opnieuw probeert." : "WordPress heeft toegang tot het bestandssysteem nodig.";
+      buttons.forEach(b=>b.disabled=false);
+      updates.removeAttribute("aria-busy");
+    } finally {clearTimeout(timeout)}
+  });
   updates?.addEventListener("submit", async (event) => {
     const button = event.submitter;
     if (button?.value !== "check" || !window.fetch) return;
@@ -35,7 +82,7 @@
     button.textContent = "Zoeken naar updates…";
     const install = form.querySelector("a.button-primary");
     if (install) install.hidden = true;
-    if (result) result.textContent = "GitHub wordt gecontroleerd…";
+    if (result) progress(result,"GitHub wordt gecontroleerd…");
     try {
       const response = await fetch(brmView.endpoint, {
         method: "POST",
@@ -112,6 +159,7 @@
     btn.value = running ? "stop" : "run";
     btn.textContent = running ? "Import stoppen" : "Nu synchroniseren";
     q("fieldset").disabled = running;
+    q("[form=brm-config]").disabled = running;
     notice.textContent = s.stale
       ? "Controleer de wachtrij onderaan. Er is al vijf minuten geen nieuwe voortgang gemeld."
       : "";

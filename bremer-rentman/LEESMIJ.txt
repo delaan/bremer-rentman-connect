@@ -1,4 +1,4 @@
-BREMER RENTMAN CONNECT 1.2.4
+BREMER RENTMAN CONNECT 1.2.5
 Webshopselectie
 Zet bij Instellingen de exclusieve webshopselectie aan. Activeer publiceren
 alleen als ook bestaande gekoppelde concepten met prijs online mogen.
