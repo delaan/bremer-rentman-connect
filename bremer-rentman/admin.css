@@ -242,7 +242,7 @@
 }
 #brmx .bstats {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 12px;
   margin: 18px 0;
 }
@@ -520,3 +520,7 @@
  #brmx .brm-tools {display:grid;grid-template-columns:1fr}
  #brmx .brm-actions .button,#brmx #brm-updates .button {width:100%;margin:0 0 6px}
 }
+
+#brmx[data-active="1"] .bact form:has(button[value="full"]){display:none!important}
+#brmx .bact button[value="full"]{background:transparent;border-color:#909198}
+#brmx .bact button[value="full"]:hover{background:#ffffff20}

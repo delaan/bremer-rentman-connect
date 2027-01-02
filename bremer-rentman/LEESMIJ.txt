@@ -1,4 +1,4 @@
-BREMER RENTMAN CONNECT 1.2.5
+BREMER RENTMAN CONNECT 1.3.0
 Webshopselectie
 Zet bij Instellingen de exclusieve webshopselectie aan. Activeer publiceren
 alleen als ook bestaande gekoppelde concepten met prijs online mogen.
@@ -108,3 +108,5 @@ totaal. Wacht voor installatie tot de lopende import klaar is.
    Laat de testomgeving uitgeschakeld. Updates lopen via Pluginupdates na koppeling met GitHub.
    Verwijderen van de plugin wist geen ingevoerde gegevens. Wis de sleutel
    eerst in de instellingen en trek ongebruikte tokens in bij Rentman.
+
+Snel synchroniseren vergelijkt per Rentman-ID de artikelgegevens, instellingen en blokkeringen. De eerste controle legt de uitgangssituatie vast. Losse wijzigingen in bestanden, accessoires of sets zonder artikelwijziging vereisen een volledige controle. Automatische planning voert deze uit bij de eerste beschikbare taak tussen 02.00 en 06.00 lokale WordPress-tijd. Handmatig blijft handmatig. Controleer bij weinig verkeer of de WordPress-wachtrij regelmatig draait.

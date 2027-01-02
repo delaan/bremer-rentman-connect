@@ -157,7 +157,9 @@
     else ring.setAttribute("aria-valuenow", s.pct);
     const btn = q(".bhero button");
     btn.value = running ? "stop" : "run";
-    btn.textContent = running ? "Import stoppen" : "Nu synchroniseren";
+    btn.textContent = running ? "Import stoppen" : "Snel synchroniseren";
+    const full = q('.bact button[value="full"]');
+    if (full) full.closest("form").hidden = running;
     q("fieldset").disabled = running;
     q("[form=brm-config]").disabled = running;
     notice.textContent = s.stale

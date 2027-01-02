@@ -1,6 +1,6 @@
-Versie 1.2.5
+Versie 1.3.0
 
-- Instellingen en hulpmiddelen staan samen in één mobielvriendelijk paneel.
-- Alleen de dikke lijn blijft zichtbaar bij het aanwijzen van menutitels.
-- Het updatepaneel heeft geen rode zijlijn meer.
-- Voortgang tijdens controleren en installeren, met bevestiging van WordPress. De nieuwe installatiebalk werkt vanaf de volgende update na 1.2.5.
+- Snel synchroniseren vergelijkt artikelen en slaat ongewijzigde producten over. De eerste ronde legt de basis vast.
+- Volledig synchroniseren controleert ook losse wijzigingen in foto's, sets en accessoires.
+- Nieuw overzicht met ongewijzigde, bijgewerkte en offline gezette producten.
+- Optioneel elke 15 minuten. Je bestaande planning blijft behouden. Bij automatische planning draait tussen 02.00 en 06.00 een volledige controle via de WordPress-wachtrij.

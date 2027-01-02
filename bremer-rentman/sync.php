@@ -8,7 +8,7 @@ function finish_run($r, $state)
     }
     $r["state"] = $state;
     $r["ended"] = time();
-    unset($r["focus"], $r["public_ids"], $r["url"], $r["pending"], $r["flags"], $r["targets"], $r["approval"]);
+    unset($r["buffer"], $r["stamps"], $r["focus"], $r["public_ids"], $r["url"], $r["pending"], $r["flags"], $r["targets"], $r["approval"]);
     update_option("brm_summary", $r, false);
     delete_option("brm_run");
 }
@@ -19,11 +19,71 @@ function eligible($a)
         ($a["rental_sales"] ?? "") === "Rental" &&
         (cfg("all") || !empty($a["in_shop"]));
 }
-function start($mode = "sync", $approval = "", $future = false)
+// A stamp is committed only after all enabled detail requests have succeeded.
+function stamp($a, $pid, $profile)
 {
+    $locks = [];
+    foreach (["title","text","price","cats","media"] as $field) {
+        $locks[] = (bool) get_post_meta($pid, "_brm_lock_" . $field, true);
+    }
+    $a = array_intersect_key($a, array_flip([
+        "id","modified","in_shop","in_archive","temporary","rental_sales","name","code",
+        "price","folder","image","shop_description_long","shop_description_short",
+        "shop_featured","shop_seo_title","shop_seo_keyword","shop_seo_description",
+        "current_quantity","height","width","length","weight","power","custom","is_combination",
+    ]));
+    ksort($a);
+    return hash("sha256", serialize([$profile, $a, $locks, get_post_status($pid)]));
+}
+function sync_profile()
+{
+    $config = get_option("brm_config", []);
+    unset($config["interval"], $config["page"]);
+    return hash("sha256", serialize([$config, cfg("cats") ? get_option("brm_folders", []) : []]));
+}
+function quick_page(&$r)
+{
+    $page = api($r["url"] ?: "/equipment?limit=100");
+    $rows = $page["data"];
+    $r["url"] = $page["next_page_url"] ?? "";
+    $r["scanned"] += count($rows);
+    $map = [];
+    if ($rows && array_column($rows,"id")) {
+        $posts = get_posts([
+            "post_type"=>"product", "post_status"=>["publish","private","draft","pending","future"],
+            "numberposts"=>-1, "meta_key"=>"_brm_id", "meta_compare"=>"IN",
+            "meta_value"=>array_column($rows,"id"), "no_found_rows"=>true,
+        ]);
+        foreach ($posts as $post) {
+            $map[(int)get_post_meta($post->ID,"_brm_id",true)] = $post->ID;
+        }
+    }
+    foreach ($rows as $a) {
+        if (cfg("strict")) shop_flag($a);
+        if (empty($a["id"]) || !isset($a["in_shop"], $a["in_archive"], $a["rental_sales"])) {
+            throw new \RuntimeException("Onvolledige Rentman-gegevens.", 403);
+        }
+        $pid = $map[$a["id"] ?? 0] ?? 0;
+        if (!eligible($a)) {
+            if (!$pid || get_post_status($pid) !== "publish") continue;
+        } else {
+            $r["total"]++;
+            if ($pid && stamp($a,$pid,$r["profile"]) === get_post_meta($pid,"_brm_stamp",true)) {
+                $r["same"]++;
+                $r["count"]++;
+                continue;
+            }
+        }
+        $r["buffer"][] = $a;
+    }
+}
+function start($mode = "sync", $approval = "", $future = false, $full = false)
+{
+    $quick = $mode === "sync" && !$full;
     $r = [
+        "quick" => $quick, "buffer" => [], "same" => 0, "hidden" => 0,
         "id" => wp_generate_uuid4(),
-        "stage" => $mode === "sync" ? "counting" : "review",
+        "stage" => $mode === "sync" ? ($quick ? (cfg("cats") ? "folders" : "equipment") : "counting") : "review",
         "mode" => $mode,
         "approval" => $approval,
         "future" => $future,
@@ -53,7 +113,7 @@ function start($mode = "sync", $approval = "", $future = false)
         return;
     }
     update_option("brm_last", time(), false);
-    logline("Import gestart.");
+    logline($quick ? "Snelle synchronisatie gestart." : "Volledige synchronisatie gestart.");
     queue($r);
 }
 function queue($r, $delay = 0)
@@ -122,6 +182,7 @@ function process_step($id, $seq)
             "conflicts" => 0,
         ];
         $stage = $r["stage"];
+        $r += ["quick"=>false, "buffer"=>[], "same"=>0, "hidden"=>0];
         if ($stage === "review") {
             clean_step($r);
         } elseif ($stage === "trash") {
@@ -150,10 +211,10 @@ function process_step($id, $seq)
                 if (isset($r["focus"])) {
                     $rid = (int) ($a["id"] ?? 0);
                     if (!$rid) {
-                        unset($r["focus"]);
+                        unset($r["buffer"], $r["stamps"], $r["focus"]);
                     } elseif ($selected || isset($r["public_ids"][$rid])) {
                         $r["focus"][$rid] = $rid;
-                        if (count($r["focus"]) > 10) unset($r["focus"]);
+                        if (count($r["focus"]) > 10) unset($r["buffer"], $r["stamps"], $r["focus"]);
                     }
                 }
             }
@@ -166,6 +227,9 @@ function process_step($id, $seq)
             $pid = array_shift($r["pending"]);
             try {
                 $r["photos"] += (int) photos($pid);
+                if (isset($r["stamps"][$pid])) {
+                    update_post_meta($pid, "_brm_stamp", $r["stamps"][$pid]);
+                }
             } catch (\Throwable $e) {
                 if ($e->getCode() == 429) {
                     throw $e;
@@ -173,11 +237,16 @@ function process_step($id, $seq)
                 $r["errors"]++;
                 logline("Foto product " . $pid . " · " . $e->getMessage());
             }
+            unset($r["stamps"][$pid]);
             if (!$r["pending"]) {
                 $r["stage"] = "equipment";
             }
         } else {
-            if ($stage === "equipment" && isset($r["focus"])) {
+            if ($stage === "equipment") $r["profile"] ??= sync_profile();
+            if ($stage === "equipment" && $r["quick"]) {
+                if (!$r["buffer"]) quick_page($r);
+                $res = ["data"=>array_splice($r["buffer"],0,10), "next_page_url"=>$r["url"]];
+            } elseif ($stage === "equipment" && isset($r["focus"])) {
                 $res = ["data" => []];
                 if ($r["focus"]) {
                     $rid = array_shift($r["focus"]);
@@ -210,12 +279,17 @@ function process_step($id, $seq)
                 foreach ($res["data"] as $a) {
                     try {
                         $wasNew = false;
-                        $pid = product($a, $id, $wasNew);
+                        $hidden = false;
+                        $pid = product($a, $id, $wasNew, $hidden);
+                        if ($hidden) $r["hidden"]++;
                         if ($pid) {
                             $r["count"]++;
                             $r[$wasNew ? "new" : "existing"]++;
                             if (cfg("media") || cfg("relations")) {
                                 $r["pending"][] = $pid;
+                                $r["stamps"][$pid] = stamp($a,$pid,$r["profile"]);
+                            } else {
+                                update_post_meta($pid,"_brm_stamp",stamp($a,$pid,$r["profile"]));
                             }
                         }
                     } catch (\Throwable $e) {
@@ -244,7 +318,7 @@ function process_step($id, $seq)
         if (
             in_array($stage, ["files", "equipment"], true) &&
             $r["stage"] === "equipment" &&
-            !$r["url"] && empty($r["focus"])
+            !$r["url"] && empty($r["focus"]) && !$r["buffer"]
         ) {
             if (
                 cfg("strict") &&
@@ -266,7 +340,7 @@ function process_step($id, $seq)
             logline(
                 "Klaar · " .
                     $r["count"] .
-                    " producten · " .
+                    " gecontroleerd · " . $r["same"] . " ongewijzigd · " . $r["hidden"] . " offline · " .
                     $r["errors"] .
                     " fouten.",
             );
@@ -319,7 +393,7 @@ function category($id, $seen = [])
         wp_insert_term($name, "product_cat", ["parent" => $parent]);
     return is_wp_error($t) ? 0 : (int) $t["term_id"];
 }
-function product($a, $run, &$wasNew = null)
+function product($a, $run, &$wasNew = null, &$hidden = null)
 {
     $id = absint($a["id"] ?? 0);
     if (!$id || !isset($a["in_shop"], $a["in_archive"], $a["rental_sales"])) {
@@ -385,7 +459,11 @@ function product($a, $run, &$wasNew = null)
         !$a["in_shop"]
     ) {
         if ($pid && get_post_status($pid) === "publish") {
-            wp_update_post(["ID" => $pid, "post_status" => "draft"]);
+            if (!wp_update_post(["ID" => $pid, "post_status" => "draft"])) {
+                throw new \RuntimeException("Op concept zetten mislukt.");
+            }
+            $hidden = true;
+            delete_post_meta($pid, "_brm_stamp");
         }
         if (
             !cfg("all") ||
@@ -490,7 +568,9 @@ function product($a, $run, &$wasNew = null)
         };
     }
     $w->set_manage_stock(false);
+    if ($pid) delete_post_meta($pid, "_brm_stamp");
     $saved = $w->save();
+    if (!$saved) throw new \RuntimeException("Opslaan mislukt.");
     if ($a["in_shop"] && get_post_status($saved) === "draft") {
         $why = !cfg("publish") ? "direct publiceren staat uit" :
             (!cfg("strict") && !$new ? "exclusieve webshopselectie staat uit" :
@@ -503,7 +583,7 @@ function photos($pid)
 {
     $w = wc_get_product($pid);
     if (!$w) {
-        return;
+        throw new \RuntimeException("Product ontbreekt tijdens detailcontrole.");
     }
     $base = "/equipment/" . absint($w->get_meta("_brm_id")) . "/";
     if (cfg("relations")) {

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Bremer Rentman Connect
  * Description: Verhuurcatalogus, beschikbaarheid en huuraanvragen voor WooCommerce.
- * Version: 1.2.5
+ * Version: 1.3.0
  * Requires PHP: 8.1
  * Requires at least: 6.5
  * Requires Plugins: woocommerce
@@ -124,13 +124,15 @@ add_action("plugins_loaded", function () {
     });
     add_action("admin_post_brm", __NAMESPACE__ . "\\adminpost");
     add_action("brm_tick", function () {
-        if (
-            active() &&
-            cfg("interval") &&
-            !get_option("brm_run") &&
-            time() - get_option("brm_last", 0) >= 3600 * (int) cfg("interval")
-        ) {
-            start();
+        $interval = (int)cfg("interval");
+        if (!$interval || !active() || get_option("brm_run")) return;
+        $hour = (int)wp_date("G");
+        $today = wp_date("Y-m-d");
+        $night = $hour >= 2 && $hour < 6 && get_option("brm_night") !== $today;
+        $seconds = $interval === 15 ? 900 : $interval * 3600;
+        if ($night || time() - get_option("brm_last", 0) >= $seconds) {
+            start("sync", "", false, $night);
+            if ($night && get_option("brm_run")) update_option("brm_night", $today, false);
         }
     });
     add_action("brm_step", __NAMESPACE__ . "\\step", 10, 2);
@@ -261,8 +263,8 @@ function adminpost()
             $c["page"] = $id;
             update_option("brm_config", $c, false);
             logline("Conceptpagina gemaakt. Publiceer deze voor gebruik.");
-        } elseif ($op === "run" && active()) {
-            start();
+        } elseif (in_array($op, ["run","full"], true) && active()) {
+            start("sync", "", false, $op === "full");
         } elseif ($op === "send" && active() && cfg("export")) {
             send(absint($p["order"]));
         } else {

@@ -9,13 +9,13 @@ add_action("admin_enqueue_scripts", function ($hook) {
         "brm-admin",
         plugins_url("admin.css", __FILE__),
         [],
-        "1.2.5",
+        "1.3.0",
     );
     wp_enqueue_script(
         "brm-admin",
         plugins_url("admin.js", __FILE__),
         [],
-        "1.2.5",
+        "1.3.0",
         true,
     );
     wp_localize_script("brm-admin", "brmView", [
@@ -86,10 +86,15 @@ function snapshot()
             $pct = min(99, (int) floor(100 * ($checked + $done) / (2 * $size)));
         }
     }
+    if ($current && !empty($r["quick"]) && in_array($stage, ["equipment","files"], true)) {
+        $size = $r["total"];
+        $pct = $r["url"] || !$size ? null : min(99,(int)floor(100*$ready/$size));
+        $note = $r["scanned"] . " materiaalregels bekeken · " . $r["same"] . " ongewijzigd · " . $ready . " afgehandeld";
+    }
     if ($state === "done") {
         $note =
             ($r["count"] ?? 0) .
-            " producten verwerkt · " .
+            " producten gecontroleerd · " .
             wp_date("d-m-Y H:i", $r["ended"]);
     }
     if ($stage === "review") {
@@ -114,7 +119,7 @@ function snapshot()
     }
     $metrics = [];
     foreach (
-        ["count", "new", "existing", "photos", "conflicts", "errors"]
+        ["count", "new", "existing", "same", "hidden", "photos", "conflicts", "errors"]
         as $k
     ) {
         $metrics[$k] = (int) ($r[$k] ?? 0);
@@ -205,17 +210,19 @@ function dashboard()
 ) ?></span></span></div>
  <div class="bact"><?php form(
      $on ? "stop" : "run",
-     $on ? "Import stoppen" : "Nu synchroniseren",
- ); ?><a href="<?= esc_url(
+     $on ? "Import stoppen" : "Snel synchroniseren",
+ ); form("full", "Volledig synchroniseren"); ?><a href="<?= esc_url(
     admin_url("edit.php?post_type=product"),
 ) ?>">Bekijk producten <?= ico("arrow-up-right-from-square") ?></a></div>
  </div>
  <p class="bnotice" role="status"></p>
  <div class="bstats"><?php foreach (
      [
-         "count" => ["cube", "Producten"],
+         "count" => ["cube", "Gecontroleerd"],
          "new" => ["plus", "Nieuw"],
-         "existing" => ["link", "Al gekoppeld"],
+         "existing" => ["link", "Bijgewerkt"],
+         "same" => ["cube", "Ongewijzigd"],
+         "hidden" => ["link", "Offline gezet"],
          "photos" => ["image", "Fotokoppelingen"],
          "conflicts" => ["boxes-stacked", "Conflicten"],
          "errors" => ["triangle-exclamation", "Fouten"],
@@ -233,9 +240,9 @@ function dashboard()
  <?php foreach (
      [
          "Planning" => $interval
-             ? ($interval === 1
+             ? ($interval === 15 ? "Elke 15 minuten" : ($interval === 1
                  ? "Elk uur"
-                 : "Elke " . $interval . " uur")
+                 : "Elke " . $interval . " uur"))
              : "Handmatig",
          "Selectie" => cfg("all") ? "Alle verhuurartikelen" : "Webshopselectie",
          "Nieuwe producten" => cfg("publish")
@@ -269,7 +276,7 @@ function dashboard()
      cfg("location"),
  ) ?>"></label>
  <label>Planning<select name="interval"><?php foreach (
-     [0 => "Handmatig", 1 => "Elk uur", 6 => "Elke 6 uur", 24 => "Dagelijks"]
+     [0 => "Handmatig", 15 => "Elke 15 minuten", 1 => "Elk uur", 6 => "Elke 6 uur", 24 => "Dagelijks"]
      as $k => $v
  ) {
      echo '<option value="' .
@@ -280,6 +287,7 @@ function dashboard()
          $v .
          "</option>";
  } ?></select></label>
+ <p>Bij automatische planning controleert de plugin tussen 02.00 en 06.00 uur ook alle foto’s en sets. Kies Volledig synchroniseren om dat direct te doen.</p>
  </section><section><h2>Producten en inhoud</h2><p>Met de exclusieve selectie synchroniseer je alleen actieve verhuurartikelen met In webshop op Ja. Voor de prullenbak is een aparte bevestiging nodig via <a href="#cleanup">Opschonen</a>.</p><?php toggles(
      [
          "strict",
